@@ -256,4 +256,76 @@ bool FEquipmentAuthorityClientRequestsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// ===========================================================================
+// A container's inventory is not the requester's to name, whoever owns its actor
+// ===========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEquipmentAuthorityContainerInventoryTest,
+	"Equipment.Authority.ContainerInventory",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FEquipmentAuthorityContainerInventoryTest::RunTest(const FString& Parameters)
+{
+	using namespace EquipmentAuthorityTestHelpers;
+	CGFTesting::FTestGameInstance Game;
+	UItemDatabaseSubsystem* Database = Game.GetSubsystem<UItemDatabaseSubsystem>();
+	if (!TestNotNull(TEXT("The item database"), Database))
+	{
+		return true;
+	}
+	const FGameplayTag MainHand = CGFGameplayTags::Equipment_Slot_MainHand;
+	const FPrimaryAssetId Sword = RegisterDefinition(Database, TEXT("ContainerEquipTestSword"), MainHand);
+	const FPrimaryAssetId Axe = RegisterDefinition(Database, TEXT("ContainerEquipTestAxe"), MainHand);
+
+	// The player's bag, and a container's inventory on an actor the same player owns: a vehicle's trunk while the player
+	// drives is owned by the driver's controller. Here it sits on the player's own actor, which the owner check passes
+	// just the same.
+	AActor* Player = Game.SpawnOwner();
+	UEquipmentManagerComponent* Equipment = MakeEquipment(Player, { MainHand });
+	UInventoryComponent* Bag = MakeInventory(Player, 4);
+	UInventoryComponent* Trunk = MakeInventory(Player, 4);
+	Trunk->bReachedOnlyWhenOpened = true;
+
+	const FItemInstance SwordItem = Database->CreateItemInstance(Sword, 1);
+	const FItemInstance AxeItem = Database->CreateItemInstance(Axe, 1);
+	PlaceItemInSlot(Bag, SwordItem, 0);
+	PlaceItemInSlot(Trunk, AxeItem, 0);
+
+	AddExpectedMessage(TEXT("named an inventory it does not own"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 4);
+
+	// Nothing is equipped out of the container.
+	CGFTesting::FRPCCall(Equipment, TEXT("ServerRPC_RequestEquipFromInventory"))
+		.Set(TEXT("ItemInstanceId"), AxeItem.InstanceId).Set(TEXT("SourceInventory"), Trunk).Set(TEXT("SlotTag"), MainHand).Send();
+	TestFalse(TEXT("The hand is empty"), Equipment->IsSlotOccupied(MainHand));
+	TestTrue(TEXT("The axe is in the container"), Trunk->GetItemInSlot(0).InstanceId == AxeItem.InstanceId);
+
+	// Nothing worn goes into it.
+	CGFTesting::FRPCCall(Equipment, TEXT("ServerRPC_RequestEquipFromInventory"))
+		.Set(TEXT("ItemInstanceId"), SwordItem.InstanceId).Set(TEXT("SourceInventory"), Bag).Set(TEXT("SlotTag"), MainHand).Send();
+	TestTrue(TEXT("The sword is equipped from the bag"), Equipment->GetEquippedItem(MainHand).InstanceId == SwordItem.InstanceId);
+	CGFTesting::FRPCCall(Equipment, TEXT("ServerRPC_RequestUnequipToInventory"))
+		.Set(TEXT("SlotTag"), MainHand).Set(TEXT("TargetInventory"), Trunk).Send();
+	TestTrue(TEXT("The sword is still equipped"), Equipment->GetEquippedItem(MainHand).InstanceId == SwordItem.InstanceId);
+	TestFalse(TEXT("Nothing was added to the container"), Trunk->GetItemInSlot(1).IsValid());
+
+	// Open to the player it is still not an equipment request's to name: a container's items go through the player's
+	// own inventory (the transfer), where the reach is checked.
+	TestTrue(TEXT("The container is opened to the player"), Trunk->SetOpenTo(Player, true));
+	CGFTesting::FRPCCall(Equipment, TEXT("ServerRPC_RequestUnequipToInventory"))
+		.Set(TEXT("SlotTag"), MainHand).Set(TEXT("TargetInventory"), Trunk).Send();
+	TestTrue(TEXT("Open: the sword is still equipped"), Equipment->GetEquippedItem(MainHand).InstanceId == SwordItem.InstanceId);
+	CGFTesting::FRPCCall(Equipment, TEXT("ServerRPC_RequestEquipFromInventory"))
+		.Set(TEXT("ItemInstanceId"), AxeItem.InstanceId).Set(TEXT("SourceInventory"), Trunk).Set(TEXT("SlotTag"), MainHand).Send();
+	TestTrue(TEXT("Open: the axe is in the container"), Trunk->GetItemInSlot(0).InstanceId == AxeItem.InstanceId);
+	TestTrue(TEXT("Open: the hand still holds the sword"), Equipment->GetEquippedItem(MainHand).InstanceId == SwordItem.InstanceId);
+
+	// The bag is the player's own as before.
+	CGFTesting::FRPCCall(Equipment, TEXT("ServerRPC_RequestUnequipToInventory"))
+		.Set(TEXT("SlotTag"), MainHand).Set(TEXT("TargetInventory"), Bag).Send();
+	TestFalse(TEXT("The sword is unequipped into the bag"), Equipment->IsSlotOccupied(MainHand));
+
+	Release(Database, { Sword, Axe });
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

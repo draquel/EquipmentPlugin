@@ -545,7 +545,10 @@ private:
 	/** The authoritative unequip to an inventory (TryUnequipToInventory on the authority, and its RPC). */
 	EEquipmentResult UnequipToInventory(FGameplayTag SlotTag, UInventoryComponent* TargetInventory);
 
-	/** A client may name this inventory: it is on this component's owner, or on another actor of the same connection. */
+	/**
+	 * A client may name this inventory: it is on this component's owner, or on another actor of the same connection, and
+	 * it is not a container's (UInventoryComponent::bReachedOnlyWhenOpened), which is nobody's own even while open.
+	 */
 	bool IsOwnersInventory(const UInventoryComponent* Inventory) const;
 
 	/** True where equipment state may change: the owner has authority, or there is no owner (a bare component). */
