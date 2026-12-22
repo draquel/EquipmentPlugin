@@ -370,6 +370,12 @@ second finds the slot occupied and swaps the first back into the inventory. A dr
 (`ServerRPC_RequestDraw`, `ServerRPC_RequestSheathe`; the inventory a draw names must be the requester's) and reach the
 other machines as the slot's replicated `bDrawn` ("Sheaths").
 
+The inventory a request names must be the requester's own (`IsOwnersInventory`: on the component's owner, or on another
+actor of the same connection). A container's inventory (`UInventoryComponent::bReachedOnlyWhenOpened`: a vehicle's
+trunk) is nobody's own, open or not, whoever owns its actor: a driver's controller owns the vehicle while it drives, and
+its machine must not equip out of the trunk or unequip into it. A container's items reach equipment through the
+player's own inventory (`ITEM_INVENTORY_SYSTEM.md`, "Containers").
+
 ---
 
 ## UI Widgets
@@ -427,6 +433,8 @@ registered in `EquipmentPlugin.cpp`; `Documentation/EDITOR_CONSOLE_GUIDE.md` lis
 `Equip.FromInventorySwap` (a swap from a full bag keeps both items; a refused swap changes nothing),
 `Authority.ClientRequests` (a client's direct equip refused; its equip request delivered to the server as an instance
 id, simulated server/client with `CGFTesting::FRPCCall`; another player's inventory refused),
+`Authority.ContainerInventory` (a container's inventory on an actor the requester owns is refused, to equip from and
+to unequip into, closed and open),
 `Sheath.TargetSlot` (a carried weapon lands in its sheath, an owner without sheaths as before, a hand request into
 the sheath drawn), `Sheath.DrawAndSheathe` (the results, one item per hand, the hand slot's item to the bag),
 `Sheath.GASWhileDrawn`, `Sheath.AttachByState` (the bones and fits sheathed and drawn, the item's own bones),

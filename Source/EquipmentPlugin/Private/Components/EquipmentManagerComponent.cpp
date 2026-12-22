@@ -1151,6 +1151,12 @@ bool UEquipmentManagerComponent::IsOwnersInventory(const UInventoryComponent* In
 	{
 		return false;
 	}
+	// A container's inventory (a vehicle's trunk) is nobody's own, whoever owns its actor: a driver's controller owns the
+	// vehicle while it drives. Its items reach equipment through the player's own inventory.
+	if (Inventory->bReachedOnlyWhenOpened)
+	{
+		return false;
+	}
 	if (InventoryOwner == Owner)
 	{
 		return true;

@@ -68,7 +68,8 @@ EquipmentPlugin/
 7. **Clients name items, never send them (G91).** `TryEquip` / `TryEquipToSlot` take a whole item and run on the
    authority only (`NotAuthorized` on a client; there is no equip-an-item RPC). A client equips from an inventory by
    instance id, and the server accepts only an inventory of the requester (`IsOwnersInventory`: on its owner, or on
-   another actor of the same connection).
+   another actor of the same connection, and never a container's, `bReachedOnlyWhenOpened`, which is nobody's own:
+   `Equipment.Authority.ContainerInventory`).
 8. **Visuals are cosmetic.** Every visual component is created with collision off (`NoCollision`, no overlaps, no
    navigation): colliding visuals on the bones launched the death ragdoll through the terrain (QA F1-04). Attach to the
    character's body mesh (`GetMesh()`), not the first skeletal mesh found (QA F2-04), and apply
